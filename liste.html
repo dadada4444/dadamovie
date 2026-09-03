@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bobine — Liste</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+
+  <header class="site-header">
+    <div class="site-header-inner">
+      <div class="header-left">
+        <a class="logo" href="index.html">
+          <svg viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <circle cx="20" cy="20" r="17" stroke="#D9A94E" stroke-width="2.2"/>
+            <circle cx="20" cy="20" r="4.5" fill="#D9A94E"/>
+            <circle cx="20" cy="8.5" r="3" fill="#D9A94E"/>
+            <circle cx="30.5" cy="15.5" r="3" fill="#D9A94E"/>
+            <circle cx="26.5" cy="28" r="3" fill="#D9A94E"/>
+            <circle cx="13.5" cy="28" r="3" fill="#D9A94E"/>
+            <circle cx="9.5" cy="15.5" r="3" fill="#D9A94E"/>
+          </svg>
+          <span class="logo-word">Bobine</span>
+        </a>
+        <nav class="site-nav">
+          <a href="index.html">Grille</a>
+          <a href="liste.html" class="active">Liste</a>
+        </nav>
+      </div>
+      <span class="count-badge" id="count-badge"></span>
+    </div>
+  </header>
+
+  <div class="controls-bar">
+    <div class="controls-inner">
+      <input
+        id="search-input"
+        class="search-input"
+        type="text"
+        placeholder="Rechercher un titre, un genre, un commentaire…"
+      />
+      <select id="type-select" class="filter-select">
+        <option value="">Tous les types</option>
+      </select>
+      <select id="genre-select" class="filter-select">
+        <option value="">Tous les genres</option>
+      </select>
+      <select id="note-select" class="filter-select">
+        <option value="">Toutes les notes</option>
+        <option value="9">9+</option>
+        <option value="8">8+</option>
+        <option value="7">7+</option>
+        <option value="6">6+</option>
+        <option value="5">5+</option>
+      </select>
+    </div>
+  </div>
+
+  <main>
+    <ul class="row-list" id="list"></ul>
+  </main>
+
+  <script src="js/config.js"></script>
+  <script src="js/airtable.js"></script>
+  <script src="js/app.js"></script>
+  <script>
+    initListe();
+  </script>
+</body>
+</html>
