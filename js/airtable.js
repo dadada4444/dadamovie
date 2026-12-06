@@ -57,8 +57,8 @@ async function fetchFromAirtable(settings = loadSettings()) {
     if (!res.ok) {
       const hints = {
         401: "Token refusé : vérifie qu'il est complet et toujours valide.",
-        403: "Accès refusé : le token doit avoir le droit « data.records:read » sur cette base.",
-        404: "Base ou table introuvable : vérifie l'ID de base (app…) et le nom exact de la table.",
+        403: "Accès refusé ou table introuvable. Vérifie : 1) le nom de la table (le plus sûr : son ID « tbl… » visible dans l'URL Airtable) ; 2) l'ID de la base (app…) ; 3) que le token a bien accès à CETTE base (rubrique « Access » du token).",
+        404: "Base ou table introuvable : vérifie l'ID de base (app…) et le nom exact de la table (ou son ID « tbl… »).",
         422: "Requête refusée : vérifie le nom exact de la table.",
         429: "Trop de requêtes : réessaie dans quelques secondes.",
       };
