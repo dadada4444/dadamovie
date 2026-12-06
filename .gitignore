@@ -1,0 +1,6 @@
+# Ne JAMAIS publier de token ou d'export de données
+.env
+*.csv
+secrets*
+Thumbs.db
+.DS_Store

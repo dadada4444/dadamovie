@@ -3,9 +3,7 @@
 // ============================================================
 
 function escapeHtml(str) {
-  const div = document.createElement("div");
-  div.textContent = str;
-  return div.innerHTML;
+  return String(str ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 }
 
 const ICON_PLACEHOLDER = `
@@ -34,7 +32,7 @@ const ICON_STAR = `
 function renderPoster(item) {
   const source = getSource(item);
 
-  if (source === "senscritique" && item.imageUrl) {
+  if (source === "senscritique" && safeUrl(item.imageUrl)) {
     return `
       <img src="${escapeHtml(item.imageUrl)}" alt="${escapeHtml(item.nom)}" loading="lazy" />
       <span class="source-badge" style="border:1px solid var(--gold)">${ICON_TICKET}</span>
@@ -87,7 +85,7 @@ function renderCard(item) {
     <li class="card">
       <div class="poster-wrap">${renderPoster(item)}</div>
       <h3 class="card-title">
-        <a href="${escapeHtml(item.url)}" target="_blank" rel="noopener">${escapeHtml(item.nom)}</a>
+        <a href="${escapeHtml(safeUrl(item.url)) || "#"}" target="_blank" rel="noopener">${escapeHtml(item.nom)}</a>
       </h3>
       <div class="card-meta">${meta}</div>
       ${tags ? `<div class="card-tags">${tags}</div>` : ""}
@@ -102,7 +100,7 @@ function renderRow(item) {
   return `
     <li class="row">
       <h3 class="row-title">
-        <a href="${escapeHtml(item.url)}" target="_blank" rel="noopener">${escapeHtml(item.nom)}</a>
+        <a href="${escapeHtml(safeUrl(item.url)) || "#"}" target="_blank" rel="noopener">${escapeHtml(item.nom)}</a>
       </h3>
       <div class="row-body">
         <div class="row-poster">${renderPoster(item)}</div>
@@ -133,29 +131,34 @@ async function initPage(containerId, renderItemFn) {
   const genreSelect = document.getElementById("genre-select");
   const noteSelect = document.getElementById("note-select");
 
-  containerEl.innerHTML = `<li class="state-message">Chargement…</li>`;
+  const statusEl = document.getElementById("sync-status");
+  let items = [];
 
-  let items;
-  try {
-    items = await fetchAllRecords();
-  } catch (err) {
-    containerEl.innerHTML = `<li class="state-message error">${escapeHtml(err.message)}</li>`;
-    return;
+  // Remplir les filtres dynamiquement (en gardant la sélection en cours)
+  function fillSelect(select, values, label) {
+    const current = select.value;
+    select.querySelectorAll("option:not([value=''])").forEach((o) => o.remove());
+    values.forEach((v) => {
+      const opt = document.createElement("option");
+      opt.value = v;
+      opt.textContent = label(v);
+      select.appendChild(opt);
+    });
+    if (values.includes(current)) select.value = current;
   }
 
-  // Remplir les filtres dynamiquement
-  getAllTypes(items).forEach((t) => {
-    const opt = document.createElement("option");
-    opt.value = t;
-    opt.textContent = typeLabel(t);
-    typeSelect.appendChild(opt);
-  });
-  getAllGenres(items).forEach((g) => {
-    const opt = document.createElement("option");
-    opt.value = g;
-    opt.textContent = g;
-    genreSelect.appendChild(opt);
-  });
+  function setItems(list) {
+    items = list;
+    fillSelect(typeSelect, getAllTypes(items), typeLabel);
+    fillSelect(genreSelect, getAllGenres(items), (g) => g);
+    applyFilters();
+  }
+
+  function setStatus(text, isError = false) {
+    statusEl.textContent = text;
+    statusEl.classList.toggle("error", isError);
+    statusEl.hidden = !text;
+  }
 
   function applyFilters() {
     const query = searchInput.value;
@@ -182,7 +185,96 @@ async function initPage(containerId, renderItemFn) {
     el.addEventListener("input", applyFilters)
   );
 
-  applyFilters();
+  async function sync() {
+    if (!hasSettings()) {
+      setStatus("");
+      containerEl.innerHTML = `<li class="state-message">Bienvenue ! Touche <b>⚙️</b> pour relier ta base Airtable.</li>`;
+      countEl.textContent = "";
+      openSettings();
+      return;
+    }
+    const cached = readCache();
+    if (cached && !items.length) setItems(cached.items);
+    if (!items.length) containerEl.innerHTML = `<li class="state-message">Chargement…</li>`;
+    setStatus("Mise à jour…");
+    try {
+      setItems(await refreshRecords());
+      setStatus("");
+    } catch (err) {
+      if (items.length) {
+        const when = cached ? new Date(cached.at).toLocaleDateString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "";
+        setStatus(`Hors ligne : liste du ${when}. ${err.message}`, true);
+      } else {
+        setStatus("");
+        containerEl.innerHTML = `<li class="state-message error">${escapeHtml(err.message)}
+
+Touche ⚙️ pour vérifier tes réglages.</li>`;
+      }
+    }
+  }
+
+  document.getElementById("refresh-btn").addEventListener("click", () => {
+    _cache = null;
+    sync();
+  });
+  setupSettings(sync);
+  sync();
+}
+
+// ---------- Réglages (token Airtable stocké uniquement sur l'appareil) ----------
+
+function openSettings() {
+  const dlg = document.getElementById("settings");
+  const s = loadSettings();
+  dlg.querySelector("[name=token]").value = s.token || "";
+  dlg.querySelector("[name=baseId]").value = s.baseId || "";
+  dlg.querySelector("[name=table]").value = s.table || "";
+  dlg.querySelector(".settings-msg").textContent = "";
+  dlg.querySelector(".settings-forget").hidden = !hasSettings();
+  if (!dlg.open) dlg.showModal();
+}
+
+function setupSettings(onSaved) {
+  const dlg = document.getElementById("settings");
+  const form = dlg.querySelector("form");
+  const msg = dlg.querySelector(".settings-msg");
+  document.getElementById("settings-btn").addEventListener("click", openSettings);
+  dlg.querySelector(".settings-close").addEventListener("click", () => dlg.close());
+
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const s = {
+      token: form.token.value.trim(),
+      baseId: form.baseId.value.trim(),
+      table: form.table.value.trim(),
+    };
+    if (!s.token || !s.baseId || !s.table) {
+      msg.textContent = "Remplis les trois champs.";
+      return;
+    }
+    if (!/^app[A-Za-z0-9]+$/.test(s.baseId)) {
+      msg.textContent = "L'ID de base commence par « app » (ex. appXXXXXXXXXXXXXX).";
+      return;
+    }
+    msg.textContent = "Test de la connexion…";
+    try {
+      const items = await fetchFromAirtable(s);
+      saveSettings(s);
+      _cache = null;
+      msg.textContent = `✅ Connecté : ${items.length} œuvres.`;
+      setTimeout(() => dlg.close(), 700);
+      onSaved();
+    } catch (err) {
+      msg.textContent = `❌ ${err.message}`;
+    }
+  });
+
+  dlg.querySelector(".settings-forget").addEventListener("click", () => {
+    if (!confirm("Effacer le token et la copie locale de ta liste sur cet appareil ?")) return;
+    clearSettings();
+    _cache = null;
+    location.reload();
+  });
 }
 
 function initGrid() {

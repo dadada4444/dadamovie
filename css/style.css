@@ -458,3 +458,158 @@ main {
     font-size: 1.5rem;
   }
 }
+
+/* ---------- Appli (boutons, réglages, statut) ---------- */
+
+.header-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.icon-btn {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  background: var(--bg-panel);
+  color: var(--gold);
+  font-size: 1.1rem;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.icon-btn:hover,
+.icon-btn:focus-visible {
+  border-color: var(--gold);
+  outline: none;
+}
+
+.sync-status {
+  max-width: var(--max-width);
+  margin: 10px auto 0;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.sync-status.error {
+  color: var(--gold);
+}
+
+.settings {
+  width: min(440px, calc(100vw - 32px));
+  background: var(--bg-panel);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 22px;
+}
+
+.settings::backdrop {
+  background: rgba(0, 0, 0, 0.7);
+}
+
+.settings h2 {
+  margin: 0 0 8px;
+  font-family: var(--font-display);
+  letter-spacing: 0.05em;
+  color: var(--gold);
+  font-weight: 400;
+  font-size: 1.8rem;
+}
+
+.settings label {
+  display: block;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+  margin: 12px 0 0;
+}
+
+.settings input {
+  display: block;
+  width: 100%;
+  margin-top: 5px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  color: var(--text);
+  border-radius: 6px;
+  padding: 10px 12px;
+  font: inherit;
+  font-size: 16px; /* évite le zoom automatique sur iPhone */
+}
+
+.settings input:focus {
+  outline: none;
+  border-color: var(--gold);
+}
+
+.settings-help {
+  font-size: 0.85rem;
+  color: var(--text-muted);
+  margin: 0;
+}
+
+.settings-help.small {
+  font-size: 0.78rem;
+  margin-top: 12px;
+}
+
+.settings-help code {
+  color: var(--gold);
+}
+
+.settings-msg {
+  min-height: 1.4em;
+  font-size: 0.88rem;
+  margin: 12px 0 0;
+}
+
+.settings-actions {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  margin-top: 14px;
+}
+
+.btn {
+  border-radius: 6px;
+  padding: 10px 16px;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  border: 1px solid var(--line);
+}
+
+.btn.primary {
+  background: var(--gold);
+  color: #121214;
+  border-color: var(--gold);
+}
+
+.btn.ghost {
+  background: transparent;
+  color: var(--text);
+}
+
+.settings-forget {
+  margin-right: auto;
+}
+
+@media (max-width: 480px) {
+  .site-header {
+    padding: 16px;
+  }
+  .controls-bar {
+    padding: 12px 16px;
+  }
+  main {
+    padding: 20px 16px 60px;
+  }
+  .filter-select {
+    flex: 1 1 calc(50% - 6px);
+    min-width: 0;
+  }
+}

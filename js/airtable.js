@@ -1,33 +1,17 @@
 // ============================================================
-// Récupération des données via la fonction serverless Netlify
-// (le token Airtable n'est plus jamais visible côté navigateur)
+// Récupération des données : appel direct à l'API Airtable avec le
+// token enregistré sur l'appareil, + copie locale pour le hors-ligne.
 // ============================================================
 
 let _cache = null;
 
-async function fetchAllRecords() {
-  if (_cache) return _cache;
-
-  const res = await fetch("/.netlify/functions/records");
-
-  if (!res.ok) {
-    const body = await res.text();
-    throw new Error(`Erreur ${res.status} en récupérant les données.\n${body}`);
-  }
-
-  const data = await res.json();
-  const records = data.records;
-
+/** Transforme les enregistrements Airtable en œuvres */
+function mapRecords(records) {
   const F = CONFIG.FIELDS;
-  const items = records.map((r) => {
+  return records.map((r) => {
     const f = r.fields;
     const genreRaw = f[F.genre];
-    const genre = Array.isArray(genreRaw)
-      ? genreRaw
-      : genreRaw
-        ? [genreRaw]
-        : [];
-
+    const genre = Array.isArray(genreRaw) ? genreRaw : genreRaw ? [genreRaw] : [];
     return {
       id: r.id,
       url: f[F.url] || "",
@@ -43,9 +27,70 @@ async function fetchAllRecords() {
       imageUrl: f[F.imageUrl] || "",
     };
   });
+}
 
+/** Copie locale (dernière liste téléchargée), ou null */
+function readCache() {
+  try {
+    const c = JSON.parse(localStorage.getItem(CACHE_KEY));
+    return c && Array.isArray(c.items) ? c : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Télécharge toute la table depuis Airtable (pagination par 100) */
+async function fetchFromAirtable(settings = loadSettings()) {
+  const { token, baseId, table } = settings;
+  const records = [];
+  let offset;
+  do {
+    const url = new URL(`https://api.airtable.com/v0/${encodeURIComponent(baseId)}/${encodeURIComponent(table)}`);
+    url.searchParams.set("pageSize", "100");
+    if (offset) url.searchParams.set("offset", offset);
+    let res;
+    try {
+      res = await fetch(url, { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" });
+    } catch {
+      throw new Error("Pas de connexion à Airtable (réseau indisponible ?).");
+    }
+    if (!res.ok) {
+      const hints = {
+        401: "Token refusé : vérifie qu'il est complet et toujours valide.",
+        403: "Accès refusé : le token doit avoir le droit « data.records:read » sur cette base.",
+        404: "Base ou table introuvable : vérifie l'ID de base (app…) et le nom exact de la table.",
+        422: "Requête refusée : vérifie le nom exact de la table.",
+        429: "Trop de requêtes : réessaie dans quelques secondes.",
+      };
+      throw new Error(hints[res.status] || `Airtable a répondu ${res.status}.`);
+    }
+    const data = await res.json();
+    records.push(...data.records);
+    offset = data.offset;
+  } while (offset);
+  return mapRecords(records);
+}
+
+/** Télécharge, met à jour la copie locale et le cache mémoire */
+async function refreshRecords() {
+  const items = await fetchFromAirtable();
   _cache = items;
+  try {
+    localStorage.setItem(CACHE_KEY, JSON.stringify({ at: new Date().toISOString(), items }));
+  } catch {
+    /* stockage plein : on garde juste la version en mémoire */
+  }
   return items;
+}
+
+async function fetchAllRecords() {
+  if (_cache) return _cache;
+  return refreshRecords();
+}
+
+/** N'autorise que les liens http(s) (évite les liens « javascript: ») */
+function safeUrl(url) {
+  return /^https?:\/\//i.test(url || "") ? url : "";
 }
 
 function getSource(item) {

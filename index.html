@@ -4,6 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Bobine — Ma collection</title>
+  <meta name="theme-color" content="#0c0c0d" />
+  <meta name="description" content="Ma collection de films, séries et vidéos" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="icons/icon-192.png" />
   <link rel="stylesheet" href="css/style.css" />
 </head>
 <body>
@@ -28,8 +33,13 @@
           <a href="liste.html">Liste</a>
         </nav>
       </div>
-      <span class="count-badge" id="count-badge"></span>
+      <div class="header-right">
+        <span class="count-badge" id="count-badge"></span>
+        <button type="button" class="icon-btn" id="refresh-btn" title="Mettre à jour depuis Airtable" aria-label="Mettre à jour">↻</button>
+        <button type="button" class="icon-btn" id="settings-btn" title="Réglages" aria-label="Réglages">⚙️</button>
+      </div>
     </div>
+    <p class="sync-status" id="sync-status" hidden></p>
   </header>
 
   <div class="controls-bar">
@@ -61,11 +71,41 @@
     <ul class="grid" id="grid"></ul>
   </main>
 
+  <dialog id="settings" class="settings">
+    <form method="dialog">
+      <h2>Réglages</h2>
+      <p class="settings-help">
+        Ces informations restent <b>uniquement sur cet appareil</b> : elles ne sont jamais
+        envoyées ailleurs qu'à Airtable, ni enregistrées dans GitHub.
+      </p>
+      <label>Token Airtable (lecture seule)
+        <input name="token" type="password" autocomplete="off" spellcheck="false" placeholder="patXXXXXXXX.XXXXXXXX" />
+      </label>
+      <label>ID de la base
+        <input name="baseId" autocomplete="off" spellcheck="false" placeholder="appXXXXXXXXXXXXXX" />
+      </label>
+      <label>Nom de la table
+        <input name="table" autocomplete="off" spellcheck="false" placeholder="Films" />
+      </label>
+      <p class="settings-help small">
+        Crée le token sur airtable.com/create/tokens avec seulement le droit
+        <code>data.records:read</code> et l'accès à cette base.
+      </p>
+      <p class="settings-msg" role="status"></p>
+      <div class="settings-actions">
+        <button type="button" class="btn ghost settings-forget">Oublier</button>
+        <button type="button" class="btn ghost settings-close">Fermer</button>
+        <button type="submit" class="btn primary">Enregistrer</button>
+      </div>
+    </form>
+  </dialog>
+
   <script src="js/config.js"></script>
   <script src="js/airtable.js"></script>
   <script src="js/app.js"></script>
   <script>
     initGrid();
+    if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
   </script>
 </body>
 </html>
