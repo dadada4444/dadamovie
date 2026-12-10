@@ -52,7 +52,7 @@ function addDialogHtml() {
         <label>Lien SensCritique ou titre
           <input name="query" autocomplete="off" spellcheck="false" placeholder="https://www.senscritique.com/film/… ou « Dune 2021 »" />
         </label>
-        <p class="settings-help small">Avec un lien, la fiche est lue directement sur SensCritique. Avec un titre, l'IA cherche d'abord la bonne page (ajoute l'année ou « série » si le titre est ambigu).</p>
+        <p class="settings-help small">Avec un lien, la fiche est lue directement sur SensCritique. Avec un titre, l'appli cherche d'abord la bonne page (ajoute l'année ou « série » si le titre est ambigu).</p>
         <label>Recommandé par <input name="personne" autocomplete="off" /></label>
         <label>Commentaire <textarea name="commentaire" rows="2"></textarea></label>
         <div class="settings-actions">
@@ -296,7 +296,7 @@ function setupAdd(onAdded) {
     }
     form.reset();
     form.personne.value = localStorage.getItem(LAST_PERSON_KEY) || "";
-    msg.textContent = getGeminiKey() ? "" : "ℹ️ Sans clé Gemini (⚙️), colle un lien SensCritique (la recherche par titre a besoin de l'IA).";
+    msg.textContent = "";
     showStep("search");
     if (!dlg.open) dlg.showModal();
     form.query.focus();

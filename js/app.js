@@ -218,10 +218,12 @@ Touche ⚙️ pour vérifier tes réglages.</li>`;
     sync();
   });
   setupSettings(sync);
-  setupAdd(() => {
+  const onAdded = () => {
     _cache = null;
     sync();
-  });
+  };
+  setupAdd(onAdded);
+  setupImport(onAdded);
   sync();
 }
 
