@@ -11,10 +11,18 @@ et filtres par type, genre et note. Installable sur le téléphone, consultable 
 
 ## Première ouverture : relier Airtable
 Touche **⚙️** et remplis :
-- **Token** : à créer sur https://airtable.com/create/tokens avec **uniquement** le droit
-  `data.records:read` et l'accès à ta base (lecture seule).
+- **Token** : à créer sur https://airtable.com/create/tokens avec les droits
+  `data.records:read` et `data.records:write` (pour le bouton Ajouter), et l'accès à ta base seulement.
+- **Clé IA Gemini** (facultatif) : clé gratuite sur aistudio.google.com, pour que le bouton
+  **＋ Ajouter** retrouve la fiche SensCritique et remplisse les infos. Reprise automatiquement
+  si elle est déjà enregistrée dans ScoraDada sur le même téléphone.
 - **ID de la base** : commence par `app…` (visible dans l'URL de ta base).
 - **Nom de la table** : son nom exact.
+
+## Ajouter une œuvre
+Bouton **＋ Ajouter** : colle un lien SensCritique ou tape un titre → l'IA remplit la fiche
+(titre, type, année, genres, pays, note, résumé, affiche) → vérifie, corrige, puis valide.
+On peut aussi tout remplir à la main.
 
 ## Sécurité
 - Le token n'est **jamais** dans ce dépôt (public) : il est saisi dans l'appli et reste
