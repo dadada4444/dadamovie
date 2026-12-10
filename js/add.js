@@ -52,7 +52,9 @@ function addDialogHtml() {
         <label>Lien SensCritique ou titre
           <input name="query" autocomplete="off" spellcheck="false" placeholder="https://www.senscritique.com/film/… ou « Dune 2021 »" />
         </label>
-        <p class="settings-help small">Avec un titre, l'IA cherche la fiche sur SensCritique. Ajoute l'année ou « série » si le titre est ambigu.</p>
+        <p class="settings-help small">Avec un lien, la fiche est lue directement sur SensCritique. Avec un titre, l'IA cherche d'abord la bonne page (ajoute l'année ou « série » si le titre est ambigu).</p>
+        <label>Recommandé par <input name="personne" autocomplete="off" /></label>
+        <label>Commentaire <textarea name="commentaire" rows="2"></textarea></label>
         <div class="settings-actions">
           <button type="button" class="btn ghost add-manual">Remplir à la main</button>
           <button type="button" class="btn primary add-lookup">🔎 Chercher</button>
@@ -77,8 +79,6 @@ function addDialogHtml() {
         <label>Résumé <textarea name="resume" rows="4"></textarea></label>
         <label>Lien SensCritique <input name="url" autocomplete="off" spellcheck="false" /></label>
         <label>Lien de l'affiche <input name="imageUrl" autocomplete="off" spellcheck="false" /></label>
-        <label>Recommandé par <input name="personne" autocomplete="off" /></label>
-        <label>Commentaire <textarea name="commentaire" rows="2"></textarea></label>
       </section>
 
       <p class="settings-msg" role="status"></p>
@@ -105,11 +105,14 @@ function setupAdd(onAdded) {
   const btn = (c) => dlg.querySelector(c);
   let busy = false;
 
+  // La partie « lien / recommandé par / commentaire » reste toujours visible ;
+  // la fiche détaillée apparaît dessous une fois trouvée.
   function showStep(step) {
-    searchStep.hidden = step !== "search";
+    searchStep.hidden = false;
     formStep.hidden = step !== "form";
     btn(".add-save").hidden = step !== "form";
-    btn(".add-back").hidden = step !== "form";
+    btn(".add-back").hidden = true;
+    btn(".add-lookup").textContent = step === "form" ? "🔎 Chercher à nouveau" : "🔎 Chercher";
   }
 
   function updatePoster() {
@@ -139,8 +142,6 @@ function setupAdd(onAdded) {
     form.resume.value = w.summary || "";
     form.url.value = w.senscritique_url || "";
     form.imageUrl.value = w.poster_url || "";
-    form.personne.value = localStorage.getItem(LAST_PERSON_KEY) || "";
-    form.commentaire.value = "";
     posterEmpty.textContent = "Pas d'affiche";
     updatePoster();
     const list = (w.alternatives || []).filter((a) => senscritiqueUrl(a.senscritique_url));
@@ -158,15 +159,39 @@ function setupAdd(onAdded) {
       return;
     }
     busy = true;
-    msg.textContent = "🤖 Recherche sur SensCritique… (quelques secondes)";
     btn(".add-lookup").disabled = true;
     try {
       const items = collectionItems();
-      const w = await lookupWork(query, { genres: getAllGenres(items) });
       const given = senscritiqueUrl(query);
-      if (given) w.senscritique_url = given; // le lien donné fait foi
+      let w;
+      if (given) {
+        // Lien direct : lecture de la fiche SensCritique, sans IA (l'IA seulement en secours)
+        msg.textContent = "🎟️ Lecture de la fiche SensCritique…";
+        try {
+          w = await fetchSensCritique(given);
+        } catch (err) {
+          if (!getGeminiKey()) throw err;
+          msg.textContent = "🤖 Lecture directe impossible, l'IA prend le relais…";
+          w = await lookupWork(given, { genres: getAllGenres(items) });
+          w.senscritique_url = given; // le lien donné fait foi
+        }
+      } else {
+        // Titre seul : l'IA trouve la bonne page, puis on lit la fiche officielle
+        msg.textContent = "🤖 L'IA cherche la page SensCritique… (quelques secondes)";
+        w = await lookupWork(query, { genres: getAllGenres(items) });
+        const sc = senscritiqueUrl(w.senscritique_url);
+        if (sc && senscritiqueId(sc)) {
+          msg.textContent = "🎟️ Page trouvée, lecture de la fiche…";
+          try {
+            const official = await fetchSensCritique(sc);
+            w = { ...official, alternatives: w.alternatives || [] };
+          } catch {
+            /* fiche illisible : on garde les infos trouvées par l'IA */
+          }
+        }
+      }
       if (!w.found && !w.title) {
-        msg.textContent = "❌ L'IA n'a pas trouvé cette œuvre sur SensCritique. Essaie avec le lien, ou remplis à la main.";
+        msg.textContent = "❌ Œuvre introuvable sur SensCritique. Essaie avec le lien, ou remplis à la main.";
         return;
       }
       fillForm(w);
@@ -238,7 +263,8 @@ function setupAdd(onAdded) {
       return;
     }
     form.reset();
-    msg.textContent = getGeminiKey() ? "" : "ℹ️ Sans clé Gemini (⚙️), seul le remplissage à la main est possible.";
+    form.personne.value = localStorage.getItem(LAST_PERSON_KEY) || "";
+    msg.textContent = getGeminiKey() ? "" : "ℹ️ Sans clé Gemini (⚙️), colle un lien SensCritique (la recherche par titre a besoin de l'IA).";
     showStep("search");
     if (!dlg.open) dlg.showModal();
     form.query.focus();
@@ -262,7 +288,10 @@ function setupAdd(onAdded) {
   });
   alts.addEventListener("click", (e) => {
     const b = e.target.closest("[data-url]");
-    if (b) lookup(b.dataset.url);
+    if (b) {
+      form.query.value = b.dataset.url;
+      lookup(b.dataset.url);
+    }
   });
   btn(".add-back").addEventListener("click", () => {
     msg.textContent = "";

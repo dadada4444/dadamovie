@@ -514,6 +514,10 @@ main {
   padding: 6px;
 }
 
+.add-poster-empty[hidden] {
+  display: none;
+}
+
 .add-found {
   font-size: 0.85rem;
   color: var(--text-muted);
