@@ -70,7 +70,7 @@ function geminiError(status, body) {
   const msg = body?.error?.message || "";
   if (status === 400 && /API key not valid|API_KEY_INVALID/i.test(msg + JSON.stringify(body?.error?.details || ""))) return "Clé Gemini refusée : vérifie-la dans ⚙️.";
   if (status === 401 || status === 403) return `Cette clé n'a pas accès à Gemini (${msg || status}).`;
-  if (status === 429) return "Quota gratuit Gemini atteint : réessaie dans quelques minutes.";
+  if (status === 429) return "Quota gratuit Gemini épuisé sur tous les modèles : réessaie plus tard (le quota se recharge chaque minute et chaque jour).";
   if (status >= 500) return `Les serveurs de Google ne répondent pas (${status}). Réessaie plus tard.`;
   return `Erreur de l'IA (${status}) : ${msg || "inconnue"}`;
 }
@@ -105,8 +105,9 @@ async function lookupWork(query, ctx) {
       return parseJsonAnswer(text);
     }
     last = { status: res.status, data };
-    // Modèle inconnu ou surchargé : on essaie le suivant. Clé refusée ou quota : inutile d'insister.
-    if (!(res.status === 404 || res.status >= 500 || (res.status === 400 && /model|tool/i.test(data?.error?.message || "")))) break;
+    // Modèle inconnu, surchargé ou quota épuisé (chaque modèle a son propre quota) : on essaie le suivant.
+    // Clé refusée : inutile d'insister.
+    if (!(res.status === 404 || res.status === 429 || res.status >= 500 || (res.status === 400 && /model|tool/i.test(data?.error?.message || "")))) break;
   }
   throw new Error(geminiError(last.status, last.data));
 }

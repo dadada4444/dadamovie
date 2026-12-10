@@ -20,9 +20,12 @@ Touche **⚙️** et remplis :
 - **Nom de la table** : son nom exact.
 
 ## Ajouter une œuvre
-Bouton **＋ Ajouter** : colle un lien SensCritique ou tape un titre → l'IA remplit la fiche
-(titre, type, année, genres, pays, note, résumé, affiche) → vérifie, corrige, puis valide.
-On peut aussi tout remplir à la main.
+Bouton **＋ Ajouter** : colle un lien SensCritique ou tape un titre, puis vérifie, corrige et valide.
+- **Lien SensCritique** : la fiche est lue directement (titre, type, année, genres, pays, note, résumé, affiche).
+- **Titre** : recherche sans IA via Wikidata, qui connaît le lien SensCritique de beaucoup d'œuvres ;
+  sinon l'IA Gemini (si une clé est enregistrée) ; sinon un lien ouvre la recherche SensCritique
+  pour copier le lien de la fiche.
+- On peut aussi tout remplir à la main.
 
 ## Sécurité
 - Le token n'est **jamais** dans ce dépôt (public) : il est saisi dans l'appli et reste

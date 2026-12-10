@@ -35,6 +35,7 @@ async function fetchSensCritique(url) {
   const data = await res.json().catch(() => ({}));
   const p = data?.data?.product;
   if (!res.ok || !p) throw new Error("Fiche SensCritique introuvable.");
+  if (p.url && !/^\/(film|serie)\//i.test(p.url)) throw new Error("Cette fiche SensCritique n'est ni un film ni une série.");
   const genres = (p.genresInfos || []).map((g) => g.label).filter(Boolean);
   const isSerie = /\/serie\//i.test(p.url || url);
   const isDoc = genres.some((g) => /documentaire/i.test(g));
@@ -53,4 +54,65 @@ async function fetchSensCritique(url) {
     alternatives: [],
     source: "senscritique",
   };
+}
+
+// ------------------------------------------------------------
+// Recherche par titre, sans IA : Wikidata connaît l'identifiant
+// SensCritique (propriété P10100) de la plupart des films et séries.
+// ------------------------------------------------------------
+const WD_API = "https://www.wikidata.org/w/api.php";
+const NOT_SCREEN = /jeu vidéo|jeu de société|livre|roman|album|chanson|bande dessinée|manga(?! anim)|single|personnage/i;
+
+async function wikidata(params) {
+  const res = await fetch(`${WD_API}?${new URLSearchParams({ ...params, format: "json", origin: "*" })}`);
+  if (!res.ok) throw new Error(`Wikidata indisponible (${res.status}).`);
+  return res.json();
+}
+
+/**
+ * Cherche un titre. Renvoie les films / séries correspondants, du plus probable au moins probable :
+ * [{id (identifiant SensCritique, ou null si Wikidata ne le connaît pas), title, year, description}]
+ */
+async function searchSensCritique(query) {
+  const q = String(query || "").trim();
+  const ym = q.match(/^(.*\S)\s+\(?((?:19|20)\d\d)\)?$/); // « Hope 2026 » ou « Hope (2026) »
+  const title = ym ? ym[1] : q;
+  const wantYear = ym ? Number(ym[2]) : null;
+  // 1) recherche par titre (toutes œuvres) + 2) recherche parmi celles qui ont une fiche SensCritique
+  const [byLabel, withSc] = await Promise.all([
+    wikidata({ action: "wbsearchentities", search: title, language: "fr", uselang: "fr", type: "item", limit: "10" }),
+    wikidata({ action: "query", list: "search", srsearch: `${title} haswbstatement:P10100`, srlimit: "10" }),
+  ]);
+  const ids = [...new Set([
+    ...(byLabel.search || []).map((s) => s.id),
+    ...(withSc.query?.search || []).map((s) => s.title),
+  ])].filter((t) => /^Q\d+$/.test(t)).slice(0, 40);
+  if (!ids.length) return [];
+  const data = await wikidata({ action: "wbgetentities", ids: ids.join("|"), props: "labels|aliases|descriptions|claims|sitelinks", languages: "fr|en" });
+  const norm = (s) => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase()
+    .replace(/^(les?|la|l'|the)\s*/, "").replace(/[^a-z0-9]+/g, " ").trim();
+  const wanted = norm(title);
+  const list = [];
+  ids.forEach((qid, rank) => {
+    const e = data.entities?.[qid];
+    const c = e?.claims || {};
+    const scRaw = c.P10100?.[0]?.mainsnak?.datavalue?.value;
+    const isScreen = !!(scRaw || c.P345 || c.P1265 || c.P1267); // fiche SensCritique, IMDb ou AlloCiné
+    const description = e?.descriptions?.fr?.value || e?.descriptions?.en?.value || "";
+    if (!isScreen || NOT_SCREEN.test(description)) return;
+    const label = e.labels?.fr?.value || e.labels?.en?.value || "";
+    const names = [label, ...(e.aliases?.fr || []).map((a) => a.value)].map(norm);
+    const dates = ["P577", "P580"].flatMap((p) => c[p] || []).map((x) => x.mainsnak?.datavalue?.value?.time).filter(Boolean);
+    const year = dates.length ? Math.min(...dates.map((t) => Number(t.slice(1, 5)))) : Number((description.match(/\b(?:19|20)\d\d\b/) || [])[0]) || null;
+    let score = Object.keys(e.sitelinks || {}).length - rank;
+    if (names.includes(wanted)) score += 100;
+    if (wantYear && year && Math.abs(year - wantYear) <= 1) score += 1000;
+    list.push({ id: scRaw && /^\d+$/.test(scRaw) ? Number(scRaw) : null, title: label, year, description, score });
+  });
+  return list.sort((a, b) => b.score - a.score);
+}
+
+/** Lien de fiche construit à partir de l'identifiant (SensCritique redirige vers le vrai titre) */
+function senscritiqueLinkFromId(id) {
+  return `https://www.senscritique.com/film/_/${id}`;
 }

@@ -176,17 +176,45 @@ function setupAdd(onAdded) {
           w.senscritique_url = given; // le lien donné fait foi
         }
       } else {
-        // Titre seul : l'IA trouve la bonne page, puis on lit la fiche officielle
-        msg.textContent = "🤖 L'IA cherche la page SensCritique… (quelques secondes)";
-        w = await lookupWork(query, { genres: getAllGenres(items) });
-        const sc = senscritiqueUrl(w.senscritique_url);
-        if (sc && senscritiqueId(sc)) {
-          msg.textContent = "🎟️ Page trouvée, lecture de la fiche…";
+        // Titre seul : d'abord sans IA (Wikidata → identifiant SensCritique → fiche officielle)
+        msg.textContent = "🔎 Recherche du titre…";
+        let hits = [];
+        try {
+          hits = await searchSensCritique(query);
+        } catch {
+          /* Wikidata indisponible : on passe à l'IA */
+        }
+        // Le plus probable doit avoir une fiche SensCritique connue, sinon on ne devine pas
+        const best = hits[0];
+        if (best?.id) {
           try {
-            const official = await fetchSensCritique(sc);
-            w = { ...official, alternatives: w.alternatives || [] };
+            w = await fetchSensCritique(senscritiqueLinkFromId(best.id));
           } catch {
-            /* fiche illisible : on garde les infos trouvées par l'IA */
+            /* fiche illisible : on passe à l'IA */
+          }
+        }
+        if (w) {
+          w.alternatives = hits
+            .filter((h) => h.id && h !== best)
+            .slice(0, 4)
+            .map((h) => ({ title: h.title, year: h.year, senscritique_url: senscritiqueLinkFromId(h.id) }));
+        } else if (!getGeminiKey()) {
+          throw new Error(best
+            ? `« ${best.title}${best.year ? ` (${best.year})` : ""} » trouvé, mais sans lien SensCritique connu : colle le lien SensCritique, ou ajoute une clé Gemini dans ⚙️.`
+            : "Titre introuvable. Vérifie l'orthographe, colle le lien SensCritique, ou ajoute une clé Gemini dans ⚙️.");
+        } else {
+          // Pas trouvé : l'IA cherche la bonne page, puis on lit la fiche officielle
+          msg.textContent = "🤖 L'IA cherche la page SensCritique… (quelques secondes)";
+          w = await lookupWork(query, { genres: getAllGenres(items) });
+          const sc = senscritiqueUrl(w.senscritique_url);
+          if (sc && senscritiqueId(sc)) {
+            msg.textContent = "🎟️ Page trouvée, lecture de la fiche…";
+            try {
+              const official = await fetchSensCritique(sc);
+              w = { ...official, alternatives: w.alternatives || [] };
+            } catch {
+              /* fiche illisible : on garde les infos trouvées par l'IA */
+            }
           }
         }
       }
@@ -204,6 +232,10 @@ function setupAdd(onAdded) {
       msg.textContent = dup ? `⚠️ « ${dup.nom} » est déjà dans ta collection.` : "Vérifie et corrige si besoin, puis valide.";
     } catch (err) {
       msg.textContent = `❌ ${err.message}`;
+      if (!senscritiqueUrl(query)) {
+        // Secours sans quota : chercher soi-même sur SensCritique, puis coller le lien
+        msg.insertAdjacentHTML("beforeend", `<br><a href="https://www.senscritique.com/search?query=${encodeURIComponent(query.trim())}" target="_blank" rel="noopener">🔎 Chercher « ${escapeHtml(query.trim())} » sur SensCritique ↗</a>, puis copie le lien de la fiche ici.`);
+      }
     } finally {
       busy = false;
       btn(".add-lookup").disabled = false;
