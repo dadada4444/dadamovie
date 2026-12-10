@@ -218,6 +218,10 @@ Touche ⚙️ pour vérifier tes réglages.</li>`;
     sync();
   });
   setupSettings(sync);
+  setupAdd(() => {
+    _cache = null;
+    sync();
+  });
   sync();
 }
 
@@ -229,6 +233,8 @@ function openSettings() {
   dlg.querySelector("[name=token]").value = s.token || "";
   dlg.querySelector("[name=baseId]").value = s.baseId || "";
   dlg.querySelector("[name=table]").value = s.table || "";
+  dlg.querySelector("[name=gemini]").value = "";
+  dlg.querySelector("[name=gemini]").placeholder = getGeminiKey() ? "•••••••• (déjà enregistrée)" : "AIza… (facultatif)";
   dlg.querySelector(".settings-msg").textContent = "";
   dlg.querySelector(".settings-forget").hidden = !hasSettings();
   if (!dlg.open) dlg.showModal();
@@ -256,6 +262,8 @@ function setupSettings(onSaved) {
       msg.textContent = "L'ID de base commence par « app » (ex. appXXXXXXXXXXXXXX).";
       return;
     }
+    const gemini = form.gemini.value.trim();
+    if (gemini) setGeminiKey(gemini);
     msg.textContent = "Test de la connexion…";
     try {
       const items = await fetchFromAirtable(s);

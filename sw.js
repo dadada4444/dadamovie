@@ -1,7 +1,7 @@
 // Service worker : l'appli s'ouvre même sans réseau.
 // Les appels à Airtable ne sont JAMAIS mis en cache ici (ils portent le token) :
 // la liste hors-ligne est gérée par l'appli elle-même.
-const VERSION = "dadamovie-v2";
+const VERSION = "dadamovie-v3";
 const ASSETS = [
   "./",
   "index.html",
@@ -9,6 +9,8 @@ const ASSETS = [
   "css/style.css",
   "js/config.js",
   "js/airtable.js",
+  "js/ai.js",
+  "js/add.js",
   "js/app.js",
   "manifest.webmanifest",
   "icons/icon.svg",

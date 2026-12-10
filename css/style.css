@@ -440,6 +440,115 @@ main {
   padding-top: 8px;
 }
 
+/* ---------- Ajout d'une œuvre ---------- */
+
+.add-btn {
+  height: 38px;
+  padding: 0 14px;
+  border-radius: 19px;
+  border: 1px solid var(--gold);
+  background: var(--gold);
+  color: #121214;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.add-dialog {
+  max-height: calc(100vh - 32px);
+  overflow-y: auto;
+}
+
+.add-dialog textarea,
+.add-dialog select {
+  display: block;
+  width: 100%;
+  margin-top: 5px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  color: var(--text);
+  border-radius: 6px;
+  padding: 10px 12px;
+  font: inherit;
+  font-size: 16px;
+  resize: vertical;
+}
+
+.add-dialog textarea:focus,
+.add-dialog select:focus {
+  outline: none;
+  border-color: var(--gold);
+}
+
+.add-row {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr 1fr;
+  gap: 8px;
+}
+
+.add-preview {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  margin-top: 6px;
+}
+
+.add-poster,
+.add-poster-empty {
+  width: 84px;
+  aspect-ratio: 2 / 3;
+  object-fit: cover;
+  border-radius: 6px;
+  border: 1px solid var(--line);
+  flex: none;
+}
+
+.add-poster-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  padding: 6px;
+}
+
+.add-found {
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+
+.add-found a {
+  color: var(--gold);
+}
+
+.add-alts {
+  margin-top: 10px;
+}
+
+.chip {
+  display: inline-block;
+  margin: 6px 6px 0 0;
+  padding: 6px 10px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.82rem;
+  cursor: pointer;
+}
+
+.muted {
+  color: var(--text-muted);
+}
+
+.btn:disabled {
+  opacity: 0.5;
+  cursor: wait;
+}
+
 @media (max-width: 480px) {
   .row-poster {
     flex: 0 0 74px;

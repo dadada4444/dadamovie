@@ -25,6 +25,10 @@ function mapRecords(records) {
       personne: f[F.personne] || "",
       commentaire: f[F.commentaire] || "",
       imageUrl: f[F.imageUrl] || "",
+      // Forme d'origine dans Airtable (pour écrire les nouveaux ajouts de la même façon)
+      typeRaw: f[F.type] || "",
+      genreIsList: Array.isArray(genreRaw),
+      anneeIsNumber: typeof f[F.annee] === "number",
     };
   });
 }
@@ -86,6 +90,54 @@ async function refreshRecords() {
 async function fetchAllRecords() {
   if (_cache) return _cache;
   return refreshRecords();
+}
+
+/**
+ * Ajoute une œuvre dans Airtable. `work` : { nom, url, type, annee, genre[], pays, note, resume, personne, commentaire, imageUrl }.
+ * Les valeurs sont écrites comme celles déjà présentes dans la base (genres en liste ou en texte, année en nombre ou en texte).
+ */
+async function createRecord(work, items = _cache || readCache()?.items || []) {
+  const { token, baseId, table } = loadSettings();
+  const F = CONFIG.FIELDS;
+  const genreAsList = items.some((i) => i.genreIsList);
+  const anneeAsNumber = !items.length || items.some((i) => i.anneeIsNumber);
+  const fields = {};
+  const put = (k, v) => {
+    if (v !== undefined && v !== null && v !== "" && !(Array.isArray(v) && !v.length)) fields[F[k]] = v;
+  };
+  put("nom", work.nom);
+  put("url", work.url);
+  put("type", work.type);
+  put("annee", work.annee ? (anneeAsNumber ? Number(work.annee) : String(work.annee)) : null);
+  put("genre", genreAsList ? work.genre : work.genre.join(", "));
+  put("pays", work.pays);
+  put("note", Number.isFinite(work.note) ? work.note : null);
+  put("resume", work.resume);
+  put("personne", work.personne);
+  put("commentaire", work.commentaire);
+  put("imageUrl", work.imageUrl);
+  let res;
+  try {
+    res = await fetch(`https://api.airtable.com/v0/${encodeURIComponent(baseId)}/${encodeURIComponent(table)}`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      // typecast : Airtable crée au besoin un nouveau genre / type dans les listes de choix
+      body: JSON.stringify({ records: [{ fields }], typecast: true }),
+      cache: "no-store",
+    });
+  } catch {
+    throw new Error("Pas de connexion à Airtable (réseau indisponible ?).");
+  }
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    const msg = data?.error?.message || "";
+    if (res.status === 401 || res.status === 403)
+      throw new Error("Airtable refuse l'ajout : ton token est en lecture seule. Crée un token avec les droits data.records:read ET data.records:write (⚙️ Réglages).");
+    if (res.status === 422) throw new Error(`Airtable refuse une valeur (${msg || "champ invalide"}). Vérifie les noms de colonnes.`);
+    throw new Error(`Airtable a répondu ${res.status}${msg ? ` : ${msg}` : ""}.`);
+  }
+  _cache = null;
+  return res.json();
 }
 
 /** N'autorise que les liens http(s) (évite les liens « javascript: ») */
